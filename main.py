@@ -1,0 +1,40 @@
+from aiogram import Bot, Dispatcher
+from sqlalchemy.ext.asyncio import create_async_engine, async_sessionmaker
+import asyncio 
+from dotenv import load_dotenv
+import os
+
+from handlers import register_routes
+from database.models import BaseModel
+from middlewares import register_middlewares 
+
+load_dotenv()
+TOKEN = os.getenv('BOT_TOKEN')
+
+async def init_model(engine):
+    async with engine.begin() as conn:
+        await conn.run_sync(BaseModel.metadata.create_all)
+
+async def main():
+    bot = Bot(token=TOKEN)
+    dp = Dispatcher()
+
+    engine = create_async_engine(
+        url="sqlite+aiosqlite:///dota_shop.db"
+    )
+
+    session_maker = async_sessionmaker(engine, expire_on_commit=False)
+
+    register_middlewares(dp, session_maker)
+    register_routes(dp)
+    print("Запущено")
+
+    await init_model(engine)
+    await dp.start_polling(bot)
+
+
+if __name__ == "__main__":
+    try:
+        asyncio.run(main())
+    except KeyboardInterrupt:
+        print("Остановлен")
